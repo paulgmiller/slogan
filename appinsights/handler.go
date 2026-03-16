@@ -71,8 +71,7 @@ func NewHandlerOptions(level slog.Leveler) *HandlerOptions {
 // opts must be created by the [NewHandlerOptions] function,
 // or may be nil if the default settings are sufficient.
 func NewHandler(connectionString string, opts *HandlerOptions) (*Handler, error) {
-
-	var params, err = parseConnectionString(connectionString)
+	params, err := parseConnectionString(connectionString)
 	if err != nil {
 		return nil, err
 	}
@@ -93,13 +92,22 @@ func (h *Handler) Enabled(_ context.Context, level slog.Level) bool {
 	return level >= h.level.Level()
 }
 
-// Handle handles the log Record.
-func (h *Handler) Handle(_ context.Context, r slog.Record) error {
+const slogan_tags = "slogan:context-tags"
 
+func WithTags(ctx context.Context, tags contracts.ContextTags) context.Context {
+	return context.WithValue(ctx, slogan_tags, tags)
+}
+
+// Handle handles the log Record.
+func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	item := appinsights.NewTraceTelemetry(r.Message, mapLogLevel(r.Level))
 
 	if !r.Time.IsZero() {
 		item.Timestamp = r.Time
+	}
+
+	if tags, ok := ctx.Value(slogan_tags).(contracts.ContextTags); ok {
+		item.Tags = maps.Clone(tags)
 	}
 
 	maps.Copy(item.Properties, h.attributes)
@@ -174,11 +182,10 @@ func fillHandlerOptions(opts *HandlerOptions) *HandlerOptions {
 }
 
 func newTelemetryClient(params *connectionParams, opts *HandlerOptions) appinsights.TelemetryClient {
-
-	var endpointUrl = *params.ingestionEndpoint
+	endpointUrl := *params.ingestionEndpoint
 	endpointUrl.Path = ingestionEndpointPath
 
-	var config = appinsights.TelemetryConfiguration{
+	config := appinsights.TelemetryConfiguration{
 		InstrumentationKey: params.instrumentationKey,
 		EndpointUrl:        endpointUrl.String(),
 		MaxBatchSize:       opts.MaxBatchSize,

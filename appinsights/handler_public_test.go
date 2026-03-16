@@ -191,6 +191,47 @@ func TestHandlerOptionsWithDefaultValues(t *testing.T) {
 	}
 }
 
+func TestWithTagsClonesContextTags(t *testing.T) {
+
+	server := newStubServer(8)
+	defer server.Close()
+
+	connectionString := server.connectionString()
+
+	opts := appinsights.NewHandlerOptions(slog.LevelDebug)
+	opts.Client = server.Client()
+
+	handler, err := appinsights.NewHandler(connectionString, opts)
+	if err != nil {
+		t.Fatalf("failed to create handler: %v", err)
+	}
+
+	logger := slog.New(handler)
+
+	tags := contracts.ContextTags{}
+	tags.Operation().SetId("operation-123")
+	tags.User().SetId("user-456")
+	expected := maps.Clone(tags)
+
+	ctx := appinsights.WithTags(context.Background(), tags)
+	logger.InfoContext(ctx, "message with tags")
+
+	handler.Close()
+
+	if !maps.Equal(tags, expected) {
+		t.Fatalf("context tags mutated during logging: got %#v want %#v", tags, expected)
+	}
+
+	item := server.getTelemetry()
+
+	if got := item.Tags["ai.operation.id"]; got != expected["ai.operation.id"] {
+		t.Errorf("unexpected operation id: got %q want %q", got, expected["ai.operation.id"])
+	}
+	if got := item.Tags["ai.user.id"]; got != expected["ai.user.id"] {
+		t.Errorf("unexpected user id: got %q want %q", got, expected["ai.user.id"])
+	}
+}
+
 type attrMap map[string]string
 
 type attrTestCase struct {
