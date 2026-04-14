@@ -2,6 +2,7 @@ package appinsights_test
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"maps"
 	"strings"
@@ -199,6 +200,12 @@ type attrTestCase struct {
 	properties attrMap
 }
 
+type pet struct {
+	Name  string
+	Breed string
+	Age   int
+}
+
 func (c *attrTestCase) args() []any {
 	args := make([]any, 0, len(c.attrs)*2)
 	for _, a := range c.attrs {
@@ -294,6 +301,28 @@ func attrsCases() []attrTestCase {
 				slog.Group("group1"),
 			},
 			attrMap{},
+		},
+		{
+			"any struct",
+			[]slog.Attr{
+				slog.Any("pet", pet{
+					Name:  "Mochi",
+					Breed: "Beagle",
+					Age:   7,
+				}),
+			},
+			attrMap{
+				"pet": "{Mochi Beagle 7}",
+			},
+		},
+		{
+			"raw json",
+			[]slog.Attr{
+				slog.Any("usage", json.RawMessage(`{"prompt_tokens":448,"total_tokens":1877}`)),
+			},
+			attrMap{
+				"usage": `{"prompt_tokens":448,"total_tokens":1877}`,
+			},
 		},
 	}
 }
