@@ -2,6 +2,8 @@ package appinsights
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -219,6 +221,15 @@ func addAttributeToMap(m map[string]string, keyPrefix string, a slog.Attr) {
 	case slog.KindGroup:
 		addAttributeGroupToMap(m, keyPrefix, a)
 		return
+	case slog.KindAny:
+		switch v := a.Value.Any().(type) {
+		case json.RawMessage:
+			value = string(v)
+		case []byte:
+			value = string(v)
+		default:
+			value = fmt.Sprint(v)
+		}
 	default:
 		value = a.Value.String()
 	}
